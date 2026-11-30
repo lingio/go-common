@@ -56,6 +56,28 @@ func HttpGet(ctx context.Context, url string, bearerToken string) (_ []byte, err
 	return executeReqWithRetry(req, shouldRetry, exponentialBackoff)
 }
 
+// HttpHead sends a HEAD request and returns nil when the response status is
+// 200 or 201. Otherwise it returns a *Error with the remote status code.
+// HEAD responses have no body, so the error message doesn't contain the
+// remote message.
+func HttpHead(ctx context.Context, url string, bearerToken string) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodHead, url, nil)
+	if err != nil {
+		return NewErrorE(http.StatusInternalServerError, err).Msg("failed to create request")
+	}
+	setBearerToken(req, bearerToken)
+
+	shouldRetry := func(err error, attempt int) bool {
+		if lerr, ok := err.(*Error); ok && lerr != nil {
+			return isHttpStatusRetryable(lerr.HttpStatusCode) && attempt < 3
+		}
+		return false
+	}
+
+	_, err = executeReqWithRetry(req, shouldRetry, exponentialBackoff)
+	return err
+}
+
 func HttpPost(ctx context.Context, url string, body interface{}, bearerToken string) ([]byte, error) {
 	bodyReader, err := createBodyReader(body)
 	if err != nil {
