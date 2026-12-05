@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/go-yaml/yaml"
+	"go.yaml.in/yaml/v3"
 	zl "github.com/rs/zerolog/log"
 )
 
