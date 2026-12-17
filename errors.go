@@ -12,6 +12,9 @@ import (
 	"github.com/labstack/echo/v4"
 )
 
+// unknownErrorMessage is the message of errors created without one.
+const unknownErrorMessage = "unknown error"
+
 // Errorf returns a common lingio error wrapping the provided error.
 // If err is a lingio error, its status code and message will be used
 // to initialize the returned error.
@@ -39,9 +42,9 @@ func Errorf(err error, args ...interface{}) (lerr *Error) {
 	} else if errors.Is(err, ErrObjectNotFound) {
 		return NewErrorE(http.StatusNotFound, err).Msg("object not found")
 	} else if err != nil {
-		return NewErrorE(http.StatusInternalServerError, err).Msg("unknown error")
+		return NewErrorE(http.StatusInternalServerError, err).Msg(unknownErrorMessage)
 	}
-	return NewError(http.StatusInternalServerError).Msg("unknown error")
+	return NewError(http.StatusInternalServerError).Msg(unknownErrorMessage)
 }
 
 // IsHttpError reports whether err would be answered with the given HTTP
@@ -154,10 +157,16 @@ func FullErrorTrace(e error) string {
 }
 
 // Error constructs a string: message (code) [trace] { k:v }: parent_error
+//
+// The default message is left out when there is a parent error, so that the
+// text shows the cause instead of repeating "unknown error" per wrapping.
 func (e *Error) Error() string {
 	var str strings.Builder
-	str.WriteString(e.Message)
-	str.WriteString(" (")
+	if e.Message != unknownErrorMessage || e.err == nil {
+		str.WriteString(e.Message)
+		str.WriteString(" ")
+	}
+	str.WriteString("(")
 	str.WriteString(strconv.Itoa(e.HttpStatusCode))
 	str.WriteString(") [")
 	str.WriteString(e.Trace)
