@@ -72,6 +72,33 @@ func TestIsHttpError(t *testing.T) {
 	}
 }
 
+func TestErrorText(t *testing.T) {
+	cause := errors.New("context canceled")
+
+	var variants = []struct {
+		err  error
+		want string
+	}{
+		{Errorf(Errorf(cause)), "(500) [location]: (500) [location]: context canceled"},
+		{Errorf(cause, http.StatusBadGateway), "(502) [location]: context canceled"},
+		{Errorf(Errorf(cause), "could not get course"), "could not get course (500) [location]: (500) [location]: context canceled"},
+		{Errorf(nil), "unknown error (500) [location]"}, // no cause to show
+	}
+
+	var location = regexp.MustCompile(`[\w_\.]+\:\d+`)
+
+	for _, tc := range variants {
+		if got := location.ReplaceAllString(tc.err.Error(), "location"); got != tc.want {
+			t.Errorf("got %q, want %q", got, tc.want)
+		}
+	}
+
+	// clients must still get the generic message, not the cause
+	if msg := Errorf(cause).Message; msg != "unknown error" {
+		t.Errorf("response message = %q", msg)
+	}
+}
+
 func TestErrorTrace(t *testing.T) {
 	var variants = []struct {
 		err   error
